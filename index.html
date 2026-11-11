@@ -457,7 +457,7 @@ footer{font-size:13px;color:var(--fg-3);display:flex;justify-content:space-betwe
   </div>
 
   <footer>
-    <span>Publik <span class="mono" id="ver" hidden style="opacity:.6">v2026-11-06 11:22</span></span>
+    <span>Publik <span class="mono" id="ver" hidden style="opacity:.6">v2026-11-11 08:45</span></span>
     <span id="connState" class="mono" hidden>conectando…</span>
   </footer>
 </main>
@@ -896,7 +896,7 @@ footer{font-size:13px;color:var(--fg-3);display:flex;justify-content:space-betwe
     try {
       const r = await llamarAdmin({ accion: 'crear', cliente, portales });
       mostrarEnlace({ ...cliente }, r.enlace, $('nLink')); $('nLink').scrollIntoView({ behavior: 'smooth', block: 'center' });
-      $('formNuevo').reset(); $('nOficina').value = 'Rent-A-House Panamá VIP'; $('nPlan').value = 'Pro'; $('nLim').value = 15; $('nPrecio').value = 55;
+      $('formNuevo').reset(); $('nOficina').value = 'Rent-A-House Panamá VIP'; $('nPlan').value = 'Pro'; $('nLim').value = 15; $('nPrecio').value = 50;
       await cargarAdmin();
     } catch (err) { e.textContent = errMsg(err); }
     b.disabled = false; b.textContent = 'Crear cuenta';
