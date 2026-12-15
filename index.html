@@ -327,6 +327,7 @@ footer{font-size:13px;color:var(--fg-3);display:flex;justify-content:space-betwe
 
   <!-- APP -->
   <section id="viewApp" hidden style="display:grid;gap:28px">
+    <div id="pagoAviso" class="notice warn" hidden></div>
     <section class="card lift">
       <div class="card-head"><div style="display:grid;gap:6px"><h2 id="greetTitle">Nuevo lote</h2><p class="muted" id="greetText"></p></div><span class="chip" id="hoyChip"></span></div>
       <p class="muted" id="pausaAviso" hidden>Publicaciones en pausa por mantenimiento. Retomamos pronto; tus lotes anteriores siguen en Mis links.</p>
@@ -457,7 +458,7 @@ footer{font-size:13px;color:var(--fg-3);display:flex;justify-content:space-betwe
   </div>
 
   <footer>
-    <span>Publik <span class="mono" id="ver" hidden style="opacity:.6">v2026-11-11 08:45</span></span>
+    <span>Publik <span class="mono" id="ver" hidden style="opacity:.6">v2026-12-15 14:45</span></span>
     <span id="connState" class="mono" hidden>conectando…</span>
   </footer>
 </main>
@@ -475,6 +476,8 @@ footer{font-size:13px;color:var(--fg-3);display:flex;justify-content:space-betwe
   const opcionesPlan = (actual) => [...new Set([...Object.keys(PLANES), ...(actual ? [actual] : [])])].map((x) => { const d = PLANES[x]; const t = x === 'Piloto' ? 'Piloto (gratis, sin tope)' : x === 'Prueba' ? 'Prueba · gratis · 10 por día · 3 días' : d ? `${x} · $${d.precio}/mes · ${d.lim} por día` : x; return `<option value="${x}" ${x === actual ? 'selected' : ''}>${t}</option>`; }).join('');
   const S = { tab: 'links', zona: '', tipo: '', user: null, cliente: null, trabajos: [], colaTotal: 0, posiciones: {}, pubsHoy: 0, canal: null, enviando: false, clientes: [], cuentasDe: null, panelDe: null, confirmarRepetido: null };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const PLANES_PAGO = ['Agente', 'Pro', 'Max'];
+  const fechaCorta = (d) => new Date(d).toLocaleDateString('es-PA', { day: 'numeric', month: 'long' });
   const iniciales = (n) => (n || '?').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => Array.from(w)[0].toUpperCase()).join('') || '?';
   const fmtDT = (iso) => { if (!iso) return '—'; const d = new Date(iso); if (isNaN(d)) return iso; return d.toLocaleString('es-PA', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); };
   const mesActual = (iso) => { const d = new Date(iso); const n = new Date(); return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear(); };
@@ -503,7 +506,7 @@ footer{font-size:13px;color:var(--fg-3);display:flex;justify-content:space-betwe
     }
     if (/error_code=/.test(h)) { history.replaceState(null, '', location.pathname + location.search); show('viewLogin'); banner('El enlace ya no sirve (vence o ya fue usado). Toca "Olvidé mi contraseña" para pedir otro.', 'bad'); return; }
     // Vista de muestra (sin sesión): publikpanama.com/?vista=prueba-terminada&n=Mariana muestra la pantalla de prueba terminada con un nombre de ejemplo.
-    { const q = new URLSearchParams(location.search); if (q.get('vista') === 'prueba-terminada') { pantallaPruebaTerminada({ nombre: q.get('n') || 'Mariana', codigo: 'DEMO' }); $('connState').textContent = 'vista de muestra'; return; } }
+    { const q = new URLSearchParams(location.search); if (q.get('vista') === 'prueba-terminada') { pantallaPruebaTerminada({ nombre: q.get('n') || 'Mariana', codigo: 'DEMO' }); $('connState').textContent = 'vista de muestra'; return; }  if (q.get('vista') === 'pago-vencido') { pantallaPagoVencido({ nombre: q.get('n') || 'Mariana', codigo: 'DEMO', plan: 'Max', precio_mes: 60, pagado_hasta: new Date(Date.now() - 3 * 86400000).toISOString() }); $('connState').textContent = 'vista de muestra'; return; } }
     const recup = /type=recovery/.test(h);
     const { data: { session } } = await sb.auth.getSession();
     if (!session) { show('viewLogin'); $('connState').textContent = 'listo'; return; }
@@ -511,6 +514,23 @@ footer{font-size:13px;color:var(--fg-3);display:flex;justify-content:space-betwe
     S.user = session.user; await entrar();
   }
   sb.auth.onAuthStateChange((ev, session) => { if (ev === 'SIGNED_OUT') { S.user = null; S.cliente = null; if (S.canal) { sb.removeChannel(S.canal); S.canal = null; } $('bandTitle').textContent = 'Pega tu link. Nosotros publicamos.'; show('viewLogin'); } });
+
+  function pagoVencido(c) { return PLANES_PAGO.includes(c.plan) && !!c.pagado_hasta && new Date(c.pagado_hasta) <= new Date(); }
+  function pantallaPagoVencido(c) {
+    const nombre = c.nombre.split(' ')[0], precio = c.precio_mes ? ` ($${c.precio_mes}/mes)` : '';
+    $('blockedTitle').textContent = `${nombre}, tu mensualidad venció`;
+    $('blockedText').textContent = `Tu plan ${c.plan}${precio} venció el ${fechaCorta(c.pagado_hasta)}. Para seguir publicando necesitas renovar el pago: toca el botón, avísanos por WhatsApp y en cuanto lo confirmemos tu cuenta vuelve a quedar activa. Tus lotes anteriores siguen guardados.`;
+    const bp = $('blockedPlanes');
+    bp.innerHTML = `<a class="pill plan sel" target="_blank" rel="noopener" href="https://wa.me/50760320506?text=${encodeURIComponent(`Hola, soy ${c.nombre} (${c.codigo}). Quiero renovar mi plan ${c.plan}${precio.replace(/[()]/g, '')} de Publik.`)}">Renovar mi plan ${esc(c.plan)}${c.precio_mes ? ' · $' + c.precio_mes + '/mes' : ''}</a>`;
+    bp.hidden = false; show('viewBlocked');
+  }
+  function avisoPago(c) {
+    const a = $('pagoAviso');
+    const dias = PLANES_PAGO.includes(c.plan) && c.pagado_hasta ? Math.ceil((new Date(c.pagado_hasta) - new Date()) / 86400000) : null;
+    if (dias === null || dias > 3 || dias < 0) { a.hidden = true; return; }
+    a.innerHTML = `Tu mensualidad vence ${dias <= 0 ? 'hoy' : dias === 1 ? 'mañana' : 'en ' + dias + ' días'} (${esc(fechaCorta(c.pagado_hasta))}). Para no quedarte sin publicar, <a target="_blank" rel="noopener" href="https://wa.me/50760320506?text=${encodeURIComponent(`Hola, soy ${c.nombre} (${c.codigo}). Quiero renovar mi plan ${c.plan} de Publik.`)}" style="text-decoration:underline">renueva por WhatsApp</a>. Si no se renueva a tiempo, no podrás mandar más links.`;
+    a.hidden = false;
+  }
 
   function pantallaPruebaTerminada(c) {
     const nombre = c.nombre.split(' ')[0];
@@ -529,11 +549,12 @@ footer{font-size:13px;color:var(--fg-3);display:flex;justify-content:space-betwe
     if (!c) { show('viewLogin'); banner('Tu usuario existe pero no tiene ficha de cliente. Escríbenos por WhatsApp al +507 6032 0506.', 'bad'); await sb.auth.signOut(); return; }
     S.cliente = c;
     const nombre = c.nombre.split(' ')[0];
-    $('whoAvatar').textContent = iniciales(c.nombre); $('whoName').textContent = c.nombre; const venceTxt = c.prueba_hasta ? new Date(c.prueba_hasta).toLocaleString('es-PA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; $('whoPlan').textContent = `Plan ${c.plan}${c.limite_dia ? ' · ' + c.limite_dia + ' por día' : ''}${c.plan === 'Prueba' ? (venceTxt ? ' · termina ' + venceTxt : ' · tus 3 días empiezan con tu primera publicación') : ''}`;
+    $('whoAvatar').textContent = iniciales(c.nombre); $('whoName').textContent = c.nombre; const venceTxt = c.prueba_hasta ? new Date(c.prueba_hasta).toLocaleString('es-PA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; $('whoPlan').textContent = `Plan ${c.plan}${c.limite_dia ? ' · ' + c.limite_dia + ' por día' : ''}${PLANES_PAGO.includes(c.plan) && c.pagado_hasta ? ' · pagado hasta ' + fechaCorta(c.pagado_hasta) : ''}${c.plan === 'Prueba' ? (venceTxt ? ' · termina ' + venceTxt : ' · tus 3 días empiezan con tu primera publicación') : ''}`;
     $('btnAdmin').hidden = !c.es_admin; $('ver').hidden = !c.es_admin;
     const pruebaVencida = c.plan === 'Prueba' && c.prueba_hasta && new Date(c.prueba_hasta) <= new Date();
-    if (!c.activo || pruebaVencida) { if (c.plan === 'Prueba') pantallaPruebaTerminada(c); else { $('blockedTitle').textContent = `${nombre}, tu plan no está activo`; show('viewBlocked'); } $('who').hidden = false; return; }
+    if (!c.activo || pruebaVencida || pagoVencido(c)) { if (c.plan === 'Prueba') pantallaPruebaTerminada(c); else if (pagoVencido(c)) pantallaPagoVencido(c); else { $('blockedTitle').textContent = `${nombre}, tu plan no está activo`; show('viewBlocked'); } $('who').hidden = false; return; }
     $('bandTitle').textContent = `Hola, ${nombre}. ¿Qué publicamos hoy?`;
+    avisoPago(c);
     $('connState').textContent = 'conectado';
     await cargar();
     show(location.hash === '#admin' && c.es_admin ? 'viewAdmin' : 'viewApp'); tituloBanda();
